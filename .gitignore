@@ -1,0 +1,15 @@
+node_modules/
+site/
+site.zip
+lambda.zip
+deploy-result.txt
+website.json
+template-deploy.yaml
+*.zip
+.DS_Store
+policy.json
+custom-headers.yaml
+.env*
+dist/
+.aws-sam/
+*.log

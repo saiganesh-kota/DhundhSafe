@@ -1,0 +1,15 @@
+{
+  "name": "dhundhsafe",
+  "version": "1.0.0",
+  "description": "DhundhSafe \u2014 winter fog highway safety app + two-player 3D drill. Driver inside fog, warden in traffic control. Built on AWS.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/core.test.js tests/server.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {}
+}

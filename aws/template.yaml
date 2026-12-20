@@ -1,0 +1,346 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: DhundhSafe - two-player winter fog highway safety drill on AWS
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+  # CORS lockdown (security checklist): only the deployed site and local
+  # dev may call the API from a browser. deploy.ps1 passes the real
+  # Amplify origin; the default is the current live app.
+  SiteOrigin:
+    Type: String
+    Default: https://main.d1gs3oi74s3i5a.amplifyapp.com
+  FallbackOrigin:
+    Type: String
+    Default: https://dhundhsafe-site-830550549194.s3.us-east-1.amazonaws.com
+  # Optional SES verified sender for direct fog-alert email (no SNS
+  # confirmation needed for verified addresses). Empty = SNS only.
+  # deploy.ps1 passes $env:DHUNDH_FROM_EMAIL when set.
+  AlertFromEmail:
+    Type: String
+    Default: ''
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 15
+    MemorySize: 256
+    Tracing: Active
+    Environment:
+      Variables:
+        ROOMS_TABLE: !Ref RoomsTable
+        ALERT_TOPIC_ARN: !Ref AlertTopic
+        ALERT_FROM_EMAIL: !Ref AlertFromEmail
+Resources:
+  FogApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref SiteOrigin
+          - !Ref FallbackOrigin
+          - http://localhost:8080
+          - http://127.0.0.1:8080
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 100
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: index.handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref EscalationStateMachine
+          PATROL_TOPIC_ARN: !Ref PatrolTopic
+          ALLOWED_ORIGINS: !Sub '${SiteOrigin},${FallbackOrigin},http://localhost:8080,http://127.0.0.1:8080'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RoomsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt PatrolTopic.TopicName
+        # Fog/hazard reports also email driver-topic subscribers
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Ref EscalationStateMachine
+            - Effect: Allow
+              Action: sns:Subscribe
+              Resource: !Ref AlertTopic
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref AlertFromEmail
+      Events:
+        Health:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/health, Method: GET}
+        Objectives:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/objectives, Method: GET}
+        Dashboard:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/dashboard, Method: GET}
+        ReportsGet:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/reports, Method: GET}
+        ReportsPost:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/reports, Method: POST}
+        ReportVerify:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: '/api/reports/{id}/verify', Method: POST}
+        RoutePlan:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/route, Method: POST}
+        Alerts:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/alerts, Method: POST}
+        CreateRoom:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: /api/rooms, Method: POST}
+        Room:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: '/api/rooms/{code}', Method: GET}
+        RoomAction:
+          Type: HttpApi
+          Properties: {ApiId: !Ref FogApi, Path: '/api/rooms/{code}/{action}', Method: POST}
+  EscalationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: index.escalate
+      Environment:
+        Variables:
+          PATROL_TOPIC_ARN: !Ref PatrolTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RoomsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt PatrolTopic.TopicName
+        # Pileup-risk escalation also emails driver-topic subscribers
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref AlertFromEmail
+  EscalationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Definition:
+        StartAt: WaitForSafeStay
+        States:
+          WaitForSafeStay:
+            Type: Wait
+            Seconds: 75
+            Next: Escalate
+          Escalate:
+            Type: Task
+            Resource: !GetAtt EscalationFunction.Arn
+            # No retry meant one transient Lambda/DynamoDB failure at
+            # the 75s mark failed the whole execution and the patrol
+            # alert never fired. Retry task failures with backoff;
+            # escalate() is idempotent for a given startedAt (stale
+            # guard), so a retry cannot double-alert a finished drill.
+            Retry:
+              - ErrorEquals: [States.TaskFailed, States.Timeout]
+                IntervalSeconds: 5
+                MaxAttempts: 3
+                BackoffRate: 2.0
+            End: true
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref EscalationFunction
+  ReminderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: index.reminder
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        # reminder() also scans alert signups + SES direct mail
+        - DynamoDBReadPolicy:
+            TableName: !Ref RoomsTable
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref AlertFromEmail
+      Events:
+        Weekly:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 4 ? * SAT *)
+            Description: Weekly pre-fog-season safety drill reminder
+  RoomsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: code, AttributeType: S}
+      KeySchema:
+        - {AttributeName: code, KeyType: HASH}
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: DhundhSafe highway alerts
+  # Fog/hazard reports and pileup-risk escalation publish to AlertTopic
+  # so confirmed driver subscribers get them by email. Internal
+  # patrol/operator alerts (room route/safe-stay, CloudWatch alarm) must
+  # not go to AlertTopic: its subscribers are drivers, not operators.
+  # The operator subscribes their own email to PatrolTopicArn for those.
+  PatrolTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: DhundhSafe patrol alerts
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: DhundhSafe API Lambda errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - {Name: FunctionName, Value: !Ref ApiFunction}
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      # An alarm with no actions notifies nobody; route it to the patrol
+      # (operator) topic, not the driver fog-alert topic.
+      AlarmActions:
+        - !Ref PatrolTopic
+  # Routing the alarm to the topic is not enough: a topic's default
+  # policy only lets the owning account publish, and the alarm publishes
+  # as the cloudwatch.amazonaws.com service principal, so the alarm
+  # would fire and notify nobody. Grant that principal publish, scoped
+  # to this account's alarms.
+  PatrolTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref PatrolTopic
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudWatchAlarmPublish
+            Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: SNS:Publish
+            Resource: !Ref PatrolTopic
+            Condition:
+              ArnLike:
+                aws:SourceArn: !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: connectionId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: connectionId, KeyType: HASH}
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+  WsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: websocket.handler
+      Environment:
+        Variables:
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+          ALLOWED_ORIGINS: !Sub '${SiteOrigin},${FallbackOrigin},http://localhost:8080,http://127.0.0.1:8080'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConnectionsTable
+        - Statement:
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: DhundhSafeWebSocket
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.type
+  WsIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsFunction.Arn}/invocations
+  WsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      Target: !Sub integrations/${WsIntegration}
+  WsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub integrations/${WsIntegration}
+  WsDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $default
+      Target: !Sub integrations/${WsIntegration}
+  # Initial snapshot only: CloudFormation does not recreate this when
+  # routes/integration change later, so deploy.ps1 forces a fresh
+  # apigatewayv2 deployment onto the stage after every stack deploy.
+  WsDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [WsConnectRoute, WsDisconnectRoute, WsDefaultRoute]
+    Properties:
+      ApiId: !Ref WebSocketApi
+  WsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref Stage
+      DeploymentId: !Ref WsDeployment
+  WsInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*/*
+
+Outputs:
+  ApiUrl:
+    Description: DhundhSafe API base URL
+    Value: !Sub https://${FogApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  PatrolTopicArn:
+    Description: Subscribe the operator email here for patrol/alarm alerts
+    Value: !Ref PatrolTopic
+  WebSocketUrl:
+    Description: Set as window.DHUNDH_WS_URL in the frontend for live two-device play
+    Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}

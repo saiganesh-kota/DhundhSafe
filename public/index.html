@@ -1,0 +1,285 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DhundhSafe: Two views. One safe road.</title>
+<meta name="description" content="Two-player 3D winter fog highway safety drill. Driver inside the fog, warden in traffic control. Built on AWS.">
+<meta name="theme-color" content="#0ea5e9">
+<meta property="og:title" content="DhundhSafe: Two views. One safe road.">
+<meta property="og:description" content="Two-player 3D winter fog highway safety drill. Driver inside the fog, warden in traffic control. Built on AWS.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230ea5e9'/%3E%3Cpath d='M8 30h32l-4-9H14z' fill='%23fff'/%3E%3Ccircle cx='16' cy='33' r='4' fill='%2307304a'/%3E%3Ccircle cx='33' cy='33' r='4' fill='%2307304a'/%3E%3Cpath d='M10 16h20M14 11h16' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+</head><body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<noscript><p class="noscript">⚠ DhundhSafe needs JavaScript for the live fog dashboard and the 3D drill — please enable it, or try Chrome/Edge/Safari. In real fog: slow down, hazards on, park off-road, call 112.</p></noscript>
+<div class="ticker"><span>WINTER FOG ◆ VISIBILITY 20M ◆ DRIVER INSIDE ◆ WARDEN WATCHING ◆ NO PILEUP ◆&nbsp;</span><span aria-hidden="true">WINTER FOG ◆ VISIBILITY 20M ◆ DRIVER INSIDE ◆ WARDEN WATCHING ◆ NO PILEUP ◆&nbsp;</span></div>
+<header class="topbar"><a class="brand" href="#"><svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0ea5e9"/><path d="M8 30h32l-4-9H14z" fill="#fff"/><circle cx="16" cy="33" r="4" fill="#07304a"/><circle cx="33" cy="33" r="4" fill="#07304a"/><path d="M10 16h20M14 11h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg> Dhundh<em>Safe</em></a>
+<nav><a href="#app">Live fog app</a><a href="#how">How it works</a><a href="#roles">Roles</a><a href="#aws">Built on AWS</a></nav>
+<button class="btn gold" id="header-start" type="button">Start a drill →</button></header>
+<main id="main" tabindex="-1">
+<section class="hero">
+  <div>
+    <p class="pill">Two-player co-op drill</p><p class="pill alt">3D in the browser</p>
+    <h1>Two views.<br>One <em>safe road.</em></h1>
+    <p class="lede">December, 6 am, highway fog so thick you cannot see the next car.
+    One of you drives inside it. The other watches every vehicle from traffic control.
+    <b>Neither prevents the pileup alone.</b></p>
+    <div class="btns">
+      <button class="btn gold big" id="hero-start" type="button">Start a drill →</button>
+      <button class="btn big" id="hero-solo" type="button">🏃 Practice solo</button>
+      <div class="join-box"><b>2nd person joining?</b>
+        <span>Open this link on your phone, type partner's room code:</span>
+        <input id="join-code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="Partner room code">
+        <button class="btn" id="join-go" type="button">Join as Warden</button></div>
+    </div>
+    <div class="stats"><div><b>2 roles</b><span>Driver / Warden</span></div>
+    <div><b>7 tasks</b><span>Hazards → safe stay</span></div><div><b>60 sec</b><span>Drill clock (+10s warden route)</span></div></div>
+  </div>
+  <figure class="hero-card"><div class="hero-art">
+<svg viewBox="0 0 560 380" role="img" aria-label="Winter fog highway with driver car, stopped truck and snow mountains">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6f4"/><stop offset=".55" stop-color="#8fb4cc"/><stop offset="1" stop-color="#5d7f9c"/></linearGradient>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46536a"/><stop offset="1" stop-color="#141e2e"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></linearGradient>
+<filter id="soft"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="560" height="380" fill="url(#sky)"/>
+<polygon points="0,190 110,70 210,190" fill="#5b7186"/><polygon points="72,112 110,70 148,112 128,104 110,120 92,104" fill="#f8fafc"/>
+<polygon points="150,190 290,45 430,190" fill="#4c637c"/><polygon points="240,92 290,45 340,92 314,82 290,102 266,82" fill="#ffffff"/>
+<polygon points="380,190 480,85 560,190" fill="#5b7186"/><polygon points="448,118 480,85 512,118 496,110 480,124 464,110" fill="#f8fafc"/>
+<g fill="#1e5c46"><polygon points="28,215 52,150 76,215"/><polygon points="62,222 88,148 114,222"/><polygon points="452,222 478,148 504,222"/><polygon points="492,215 516,150 540,215"/></g>
+<g fill="#ffffff" opacity=".9"><polygon points="40,178 52,150 64,178"/><polygon points="76,176 88,148 100,176"/><polygon points="466,176 478,148 490,176"/></g>
+<polygon points="70,380 235,190 325,190 490,380" fill="url(#road)"/>
+<polygon points="70,380 235,190 248,190 112,380" fill="#f4b942" opacity=".9"/>
+<polygon points="490,380 325,190 312,190 448,380" fill="#f4b942" opacity=".9"/>
+<g fill="#ffffff"><polygon points="274,205 286,205 288,228 272,228"/><polygon points="270,248 290,248 294,282 266,282"/><polygon points="264,308 296,308 302,352 258,352"/></g>
+<g><rect x="330" y="150" width="74" height="58" rx="7" fill="#e8edf2"/><rect x="338" y="202" width="58" height="30" rx="6" fill="#f97316"/><rect x="346" y="208" width="42" height="15" rx="3" fill="#16283c"/><circle cx="344" cy="232" r="6" fill="#ff2d20"/><circle cx="390" cy="232" r="6" fill="#ff2d20"/><rect x="330" y="140" width="74" height="12" rx="6" fill="#ffffff"/></g>
+<polygon points="205,330 245,235 270,235 285,330" fill="url(#beam)"/>
+<polygon points="330,330 300,235 325,235 365,330" fill="url(#beam)"/>
+<g><rect x="198" y="292" width="164" height="62" rx="18" fill="#2563eb"/><path d="M222 296 L244 258 Q280 244 316 258 L340 296 Z" fill="#16283c"/><rect x="232" y="248" width="96" height="13" rx="7" fill="#ffffff"/><circle cx="222" cy="332" r="10" fill="#fff3b0"/><circle cx="338" cy="332" r="10" fill="#fff3b0"/><circle cx="214" cy="312" r="7" fill="#ffb020"/><circle cx="346" cy="312" r="7" fill="#ffb020"/><rect x="210" y="348" width="34" height="24" rx="8" fill="#0b1220"/><rect x="316" y="348" width="34" height="24" rx="8" fill="#0b1220"/></g>
+<g><rect x="92" y="196" width="8" height="74" fill="#475569"/><rect x="48" y="158" width="96" height="42" rx="9" fill="#0b6e6b"/><text x="96" y="176" text-anchor="middle" font-family="system-ui" font-size="13" font-weight="900" fill="#ffffff">FOG ZONE</text><text x="96" y="193" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="800" fill="#ffd98a">KM 42 · 20m</text></g>
+<g fill="#ffffff" opacity=".55" filter="url(#soft)"><ellipse cx="140" cy="225" rx="130" ry="26"/><ellipse cx="430" cy="255" rx="150" ry="30"/><ellipse cx="280" cy="205" rx="180" ry="24"/></g>
+<g fill="#ffffff"><circle cx="60" cy="50" r="3"/><circle cx="150" cy="34" r="2.5"/><circle cx="250" cy="62" r="3"/><circle cx="360" cy="38" r="2.5"/><circle cx="470" cy="58" r="3"/><circle cx="520" cy="110" r="2.5"/><circle cx="110" cy="118" r="2.5"/><circle cx="420" cy="122" r="2"/></g>
+</svg>
+<div class="hero-glass hero-glass-a"><b>20m</b><span>visibility</span></div>
+<div class="hero-glass hero-glass-b"><b>25 km/h</b><span>convoy speed</span></div>
+</div>
+  <figcaption><span>NH-48 / FOG ZONE KM 42</span><span class="live">● DRILL LIVE</span></figcaption></figure>
+</section>
+
+<section id="scene" class="section">
+  <div class="section-head"><h2>The fog highway, in 3D</h2><span>WASD drive · A/D steer · E use · V camera · touch buttons on phone</span></div>
+  <div class="stage-wrap"><div class="stage">
+    <canvas id="minimap" width="168" height="118" role="img" aria-label="Route minimap: 7 tasks from hazard lights to dhaba safe stay"></canvas>
+    <div class="task-list" id="task-list" hidden><p>DRIVER TASKS</p><ol id="task-items"></ol></div>
+    <div class="countdown" id="countdown" role="status" aria-live="assertive" aria-atomic="true" hidden>3</div>
+    <div class="stats-card" id="stats-card" hidden>
+      <div><span>Safety</span><b id="stat-safety">100</b></div>
+      <div><span>Visibility</span><b id="stat-vis">20 m</b></div>
+      <div><span>Speed</span><b id="stat-speed">0 km/h</b></div>
+    </div>
+    <div class="next-action" id="next-action" hidden>
+      <p>NEXT ACTION <span id="na-count"></span></p>
+      <b id="na-title"></b>
+      <div class="na-warden"><span id="na-w1">1 Observe</span><span id="na-w2">2 Verify</span><span id="na-w3">3 Send route</span></div>
+    </div>
+    <div class="start-prompt" id="start-prompt">Tap Start a drill to begin</div>
+    <div class="speedo" id="speedo" hidden><b id="speedo-kmh">0</b><span>km/h</span><em id="speedo-limit">LIMIT 40</em></div>
+    <div class="heads-up" id="heads-up" hidden><b>HEADS UP</b><span id="hu-text" role="status" aria-live="polite"></span></div>
+    <div class="warden-panel" id="warden-panel" hidden>
+      <div class="wp-head">
+        <b class="wp-title">WARDEN</b>
+        <ol class="wp-steps" id="w-steps" aria-label="Warden steps">
+          <li id="ws1">1 Observe</li><li id="ws2">2 Verify</li><li id="ws3">3 Route</li></ol>
+        <button type="button" class="wp-icon" id="w-collapse" aria-expanded="true" aria-label="Collapse warden panel">⌄</button>
+        <button type="button" class="wp-icon" id="w-pause" aria-label="Pause">⏸</button>
+      </div>
+      <p class="w-alert" id="w-alert">● LOADING LIVE CONDITIONS…</p>
+      <div class="wp-body" id="w-body">
+        <div class="wp-tabs" role="tablist" aria-label="Warden tools">
+          <button type="button" role="tab" id="wt-route" data-tab="route" aria-selected="true">Route</button>
+          <button type="button" role="tab" id="wt-reports" data-tab="reports" aria-selected="false">Reports <i id="w-rep-count"></i></button>
+          <button type="button" role="tab" id="wt-control" data-tab="control" aria-selected="false">Control</button>
+        </div>
+        <section class="wp-pane" id="wp-route" role="tabpanel" aria-labelledby="wt-route">
+          <ul class="wp-scan" id="w-scan" aria-live="polite"></ul>
+          <div class="wp-actions">
+            <button type="button" class="wp-btn" id="w-observe">1 · Observe</button>
+            <button type="button" class="wp-btn" id="w-verify" disabled>2 · Verify</button>
+            <button type="button" class="wp-btn warn" id="w-reroute" disabled>↻ Reroute</button>
+            <button type="button" class="wp-btn go" id="w-route" disabled>3 · Approve + route</button>
+          </div>
+        </section>
+        <section class="wp-pane" id="wp-reports" role="tabpanel" aria-labelledby="wt-reports" hidden>
+          <ul class="wp-reports" id="w-reports"></ul>
+          <button type="button" class="wp-btn ghost" id="w-refresh">↻ Refresh reports</button>
+        </section>
+        <section class="wp-pane" id="wp-control" role="tabpanel" aria-labelledby="wt-control" hidden>
+          <div class="wp-actions">
+            <button type="button" class="wp-btn" id="w-speed">🚦 Limit 25</button>
+            <button type="button" class="wp-btn" id="w-warn">⚠ Warning</button>
+            <button type="button" class="wp-btn" id="w-convoy">🚗 Convoy</button>
+          </div>
+        </section>
+      </div>
+      <p class="w-read" id="w-read">Warden: read what the fog sensor is reporting.</p>
+    </div>
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-title" tabindex="-1" hidden>
+      <p class="pill" id="ov-eyebrow"></p><h3 id="ov-title"></h3><div id="ov-body"></div>
+      <div class="btns center"><button class="btn gold big" id="ov-main" type="button"></button>
+      <button class="btn big" id="ov-alt" type="button" hidden></button></div>
+    </div>
+    <div class="phone-controls" id="phone-controls">
+      <div class="joystick" id="joystick" role="img" aria-label="Joystick: drag to steer and move"><div class="joy-knob" id="joy-knob"></div></div>
+      <div class="phone-btns">
+        <button type="button" id="btn-horn" aria-label="Horn">📯</button>
+        <button type="button" id="btn-interact" aria-label="Interact">E</button>
+        <button type="button" id="btn-camera" aria-label="Driver / Warden view (camera)">📷</button>
+        <button type="button" id="btn-pause" aria-label="Pause">⏸</button>
+      </div>
+    </div>
+          <div class="drive-pad" role="group" aria-label="Drive buttons">
+        <button type="button" data-drive="w" aria-label="Accelerate">▲</button>
+        <button type="button" data-drive="a" aria-label="Steer left">◀</button>
+        <button type="button" data-drive="s" aria-label="Brake or reverse">▼</button>
+        <button type="button" data-drive="d" aria-label="Steer right">▶</button>
+      </div>
+    <button type="button" class="view-toggle-btn" id="btn-view-toggle" aria-label="Switch to Warden view">👁 Warden view</button>
+    <button type="button" class="fullscreen-btn" id="btn-fullscreen" aria-label="Fullscreen">⛶</button>
+    <div class="rotate-banner" id="rotate-banner" hidden><span>📱 Turn sideways</span><button type="button" id="rotate-fs">⛶ Fullscreen</button><button type="button" id="rotate-dismiss" aria-label="Dismiss">✕</button></div>
+    <div class="gesture-hint" id="gesture-hint" hidden>Joystick drive · swipe ↑ accelerate ↓ brake · tap interact</div>
+    <div id="game3d" role="img" aria-label="3D fog highway: driver inside fog, warden watching from traffic control"></div>
+  </div>
+  <div class="bar"><span class="timer" id="timer">3D LIVE DRILL</span>
+    <span id="status" role="status" aria-live="polite">Start a drill or practice solo.</span><span id="hud"></span></div>
+  <div class="btns pad">
+    <button class="btn" id="game-start" type="button">🎮 Start 2-player game</button>
+    <button class="btn" id="view-searcher" type="button">👁 Driver first-person</button>
+    <button class="btn" id="view-warden" type="button">👁 Warden view</button>
+    <button class="btn" id="view-home" type="button">🚗 Driver view (behind car)</button>
+  </div></div>
+</section>
+
+<section id="app" class="section">
+  <div class="section-head"><p class="eyebrow">The real solution</p>
+  <h2>Live fog app — before you enter the fog</h2>
+  <p class="lede">Sensors, driver reports, safe-speed advice and a departure planner. The drill trains people; this app protects them.</p></div>
+  <div class="app-grid">
+    <article class="app-card wide">
+      <div class="app-card-head"><h3>🌫️ Fog dashboard · NH-48</h3><span id="dash-badge" class="risk-badge">Loading…</span></div>
+      <p id="dash-advice" class="app-note">Reading sensors…</p>
+      <div id="sensor-grid" class="sensor-grid"></div>
+      <div class="reports-head"><h4>Latest driver reports</h4>
+        <label class="warden-toggle" title="Warden mode lets you verify or reject driver reports"><input type="checkbox" id="warden-mode"> <span>🛡️ Warden mode</span></label></div>
+      <p id="warden-mode-note" class="app-note" hidden>Warden mode ON — tap <b>Verify</b> or <b>Reject</b> on a report. Your decision changes the risk above and the hazards in the next drill.</p>
+      <ul id="report-list" class="report-list"><li>Loading latest reports…</li></ul>
+      <p class="app-note">Sensors cover the drill corridor. A driver report shows as <b>Verified</b> only when it matches a nearby fog sensor or a second driver nearby reports the same thing; unverified reports never raise the risk level. A <b>warden</b> can also verify or reject a report (switch on Warden mode). Verified reports update the risk above, become hazards on the matching leg of the drill route (the warden must reroute around them), and trigger the alert email.</p>
+    </article>
+    <article class="app-card">
+      <h3>📍 Report fog / hazard</h3>
+      <form id="report-form">
+        <label>Highway km <input name="km" type="number" inputmode="numeric" min="0" max="500" value="42" required></label>
+        <label>Visibility (metres) <input name="visibility" type="number" inputmode="numeric" min="0" max="2000" value="25" required></label>
+        <label>Hazard <select name="hazard">
+          <option value="dense-fog">Dense fog</option><option value="stopped-vehicle">Stopped vehicle</option>
+          <option value="pileup">Pileup</option><option value="black-ice">Black ice</option>
+          <option value="low-visibility">Low visibility</option><option value="other">Other</option></select></label>
+        <label>Note <input name="note" maxlength="160" autocomplete="off" autocapitalize="sentences" placeholder="Truck stopped near bridge"></label>
+        <button class="btn primary" type="submit">Submit report</button>
+        <p id="report-msg" class="app-note" role="status"></p>
+      </form>
+    </article>
+    <article class="app-card">
+      <h3>🧭 Safe departure planner</h3>
+      <form id="route-form">
+        <label>From <input name="from" value="Delhi" required maxlength="60" list="place-from-list" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Any Indian city / town — start typing"></label><datalist id="place-from-list"></datalist>
+        <label>To <input name="to" value="Jaipur" required maxlength="60" list="place-to-list" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Any Indian city / town — start typing"></label><datalist id="place-to-list"></datalist>
+        <label>Departure hour (0–23) <input name="hour" type="number" inputmode="numeric" min="0" max="23" value="6" required></label>
+        <button class="btn primary" type="submit">Check my trip</button>
+        <p class="app-note planner-note">Enter From → To anywhere in India. Practice the drill on your route shape.</p>
+      </form>
+      <div id="route-result" class="route-result" role="status"><p class="app-note">No trip checked yet — enter your route and departure hour for a WAIT / CONVOY / GO decision.</p></div>
+    </article>
+    <article class="app-card">
+      <h3>🔔 Fog alerts + checklist</h3>
+      <form id="alert-form">
+        <label>Email or phone <input name="contact" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required></label>
+        <label>Route <input name="route" value="NH-48 Delhi–Jaipur" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+        <button class="btn" type="submit">Turn on fog alerts</button>
+        <p class="app-note">Fog report alerts come to your mail. Direct mail needs a verified sender; otherwise tap <b>Confirm subscription</b> in the AWS mail once.</p>
+        <p id="alert-msg" class="app-note" role="status"></p>
+      </form>
+      <ul class="checklist">
+        <li><label><input type="checkbox"> Hazard lights + fog lamps working</label></li>
+        <li><label><input type="checkbox"> Low beam, clean windshield, defogger</label></li>
+        <li><label><input type="checkbox"> Fuel, water, blanket, torch</label></li>
+        <li><label><input type="checkbox"> Live location shared with family</label></li>
+        <li><label><input type="checkbox"> Safe stops saved: KM 18 · KM 67 · KM 91</label></li>
+      </ul>
+    </article>
+  </div>
+</section>
+<section id="how" class="section">
+  <div class="section-head"><h2>How a drill works</h2><span>60-second drill clock, warden route adds 10s</span></div>
+  <ol class="steps">
+    <li><span class="no">01</span><h3>Open a room</h3><p>Share the code. No account — your partner joins in seconds.</p></li>
+    <li><span class="no">02</span><h3>Get your role</h3><p>Driver in the fog, warden on sensors. Different information, same road.</p></li>
+    <li><span class="no">03</span><h3>Hear the briefing</h3><p>Visibility 20 metres, snow falling, black ice ahead, dhaba safe stay at the end.</p></li>
+    <li><span class="no">04</span><h3>Safe stay, then debrief</h3><p>7 safety-action tasks on any route: hazards, low beam, sensor, verify, convoy, black ice, safe stay. Or practise on your real From → To route shape from the planner below.</p></li>
+  </ol>
+</section>
+
+<section id="roles" class="section"><div class="roles">
+  <article class="role-card"><p class="pill">Role 01</p><h3>THE DRIVER — inside the fog</h3>
+    <p>You see 20 metres of white. Brake lights appear from nowhere.</p>
+    <ul><li>WASD drive · Shift speed · Space horn</li><li>E interact · V camera · P pause</li></ul></article>
+  <article class="role-card"><p class="pill">Role 02</p><h3>THE WARDEN — traffic control</h3>
+    <p>You see the full route from above — the driver in fog does not. Observe the sensor, verify the pileup, then send the safe route: only then does the route appear for the driver. Speed limit, warning and convoy alerts reach the driver instantly.</p>
+    <ul><li>Observe → Verify → Send route</li><li>Arrow keys move the spotlight</li></ul></article>
+</div></section>
+
+<section class="section">
+  <div class="section-head"><h2>What you'll practise</h2><span>Seven driver tasks</span></div>
+  <div class="chips"><span>🚨 Hazard lights</span><span>💡 Low beam + defogger</span><span>📡 Fog sensor</span><span>📹 Warden verify</span><span>🚗 Convoy 8s gap</span><span>🧊 Black-ice brake</span><span>☕ Dhaba safe stay</span></div>
+  <div class="notes">
+  <p class="lede"><b>Why complete these 7 tasks on every route?</b> They are driver safety <b>actions</b> you do on ANY foggy road — not places that must exist on your route. The zones are practice points along the road, whether it is the standard route or your real From → To route.</p>
+  <p class="lede">🌫️ <b>Simulated fog practice</b> — fog is simulated for training even if your route is clear/hot today, so you are ready when fog comes. The live app shows your route's real current weather separately; no fake real-fog claim.</p>
+  </div>
+</section>
+
+<section id="aws" class="aws">
+  <p class="pill">Built on AWS</p><h2>No game server<br>to babysit.</h2>
+  <p class="lede light">Fog sensors, room state and the escalation ladder run in managed AWS services —
+  alerts fire even if the driver phone is locked, dead, or out of reach.</p>
+  <div class="aws-grid">
+    <article><b>API Gateway + Lambda</b><span>Room create/join, objectives, warden actions — the exact API this page calls.</span></article>
+    <article><b>DynamoDB</b><span>Room seats, objective state, conditional writes stop double-completions.</span></article>
+    <article><b>Step Functions</b><span>Escalation ladder if still in fog zone: alert patrol, close entry ramp.</span></article>
+    <article><b>SES + SNS</b><span>Hazard and pileup-risk alerts are emailed to fog-alert subscribers (SES, with SNS confirmation as fallback). Patrol alerts use a separate topic.</span></article>
+    <article><b>EventBridge</b><span>Weekly Saturday fog-safety reminder via SNS.</span></article>
+    <article><b>API Gateway WebSocket</b><span>One live road: driver state, warden spotlight/speed-limit/warning/convoy and start/pause/restart/partner-left sync broadcast in real time.</span></article>
+    <article><b>CloudWatch + X-Ray</b><span>API error alarm and tracing on every Lambda.</span></article>
+    <article><b>Amplify Hosting</b><span>This frontend, public HTTPS, production API injected at deploy.</span></article>
+  </div>
+</section>
+
+<section class="final-cta"><h2>GRAB A PARTNER.<br><em>BEAT THE FOG.</em></h2>
+  <div class="btns"><button class="btn gold big" id="final-start" type="button">Start a drill →</button>
+  <button class="btn big" id="final-solo" type="button">🏃 Practice solo</button></div>
+</section>
+</main>
+<footer><p><b>DHUNDHSAFE</b> / WEMAKEDEVS AWS WINTER HACKATHON / DECEMBER 2026</p>
+<p class="micro">A training simulation. In a real fog emergency: slow down, hazard lights, park off-road, call 112.</p></footer>
+<!-- Live fog app first: it must not wait on the Three.js CDN. A slow or
+     hung CDN would otherwise block the dashboard/forms too, even though
+     they have no 3D dependency. Game scripts keep their order after. -->
+<script src="config.js"></script>
+<script src="conditions.js"></script>
+<script src="app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>/* One CDN must not be a single point of failure for the drill:
+   if cdnjs is unreachable, load the same r128 build from unpkg
+   synchronously, before realtime/game scripts run. */
+if(typeof THREE==='undefined')document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="realtime.js"></script>
+<script src="game.js"></script>
+</body></html>
