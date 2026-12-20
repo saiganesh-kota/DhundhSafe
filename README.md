@@ -2,7 +2,9 @@
 
 **A two-player, real-time winter-fog highway drill that runs in the browser, plus a live fog app. Built on AWS.**
 
-**Try it:** https://main.d1gs3oi74s3i5a.amplifyapp.com/ — tap *Practice solo*, or *Start a drill* and invite a partner.
+**Try it:**  https://main.d1gs3oi74s3i5a.amplifyapp.com/ — tap *Practice solo*, or *Start a drill* and invite a partner.
+
+**Demo video:** https://youtu.be/3mfDzB56k0E
 
 ![DhundhSafe landing page](docs/screenshots/01-landing.png)
 
@@ -132,7 +134,7 @@ npm start    # http://localhost:8080
 
 Node 18 or newer, no dependencies. Solo play works straight away, and two tabs on one device play together locally.
 
-## Deploy to AWS (Windows PowerShell)
+## Deploy to AWS 
 
 ```powershell
 cd DhundhSafe
@@ -163,6 +165,6 @@ deploy.ps1 · amplify.yml · package.json
 
 ## Hackathon
 
-Built for the **WeMakeDevs AWS Winter Hackathon**, December 2026, by Sai Ganesh Kota.
+Built for the **WeMakeDevs AWS Winter Hackathon**, December 2026.
 
-**Demo video:** https://youtu.be/3mfDzB56k0E
+
