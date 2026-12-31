@@ -28,17 +28,43 @@ function json(code, obj) {
   });
 }
 
-/* Best-effort per-isolate rate limit, same budget as the Node server
-   (600 API requests/minute/IP; lobby poll is ~30/min). Workers run
-   many isolates, so this is abuse damping, not a hard guarantee. */
+/* Per-IP rate limits. Writes that create data (fog report, alert
+   signup, room create, route plan) are counted in the single
+   global State Durable Object (30/min), because a per-isolate
+   counter is spread too thin across Workers isolates to hold.
+   The rest are best-effort per-isolate damping: general API
+   600/min (lobby poll is ~30/min), in-room actions
+   (join/start/warden/complete) 120/min — plenty for two players
+   on one IP — and WebSocket upgrades 60/min. */
 const hits = new Map();
-function rateLimited(request) {
+function rateLimited(request, bucket, limit) {
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const key = bucket + ':' + ip;
   const now = Date.now();
-  let h = hits.get(ip);
-  if (!h || now - h.start >= 60000) { h = { start: now, count: 0 }; hits.set(ip, h); }
+  let h = hits.get(key);
+  if (!h || now - h.start >= 60000) { h = { start: now, count: 0 }; hits.set(key, h); }
   if (hits.size > 10000) hits.clear();
-  return ++h.count > 600;
+  return ++h.count > limit;
+}
+function tooMany() {
+  const res = json(429, { error: 'too many requests - slow down' });
+  res.headers.set('Retry-After', '60');
+  return res;
+}
+/* Write limit counted in the State DO (see State.#rateLimit).
+   Fail open if the check itself errors: a limiter outage must not
+   take the app down with it. */
+async function writeLimited(request, env) {
+  try {
+    const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+    const res = await env.STATE.get(env.STATE.idFromName('global')).fetch(
+      'https://state/internal/ratelimit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip, limit: 30 }),
+      });
+    return res.status === 429;
+  } catch { return false; }
 }
 
 /* Same body rules as the Node server: <=16 KB, must be a JSON object. */
@@ -62,6 +88,7 @@ const WS_MAX_PER_ROOM = 8;     // driver + warden + reconnect overlap
    coordination. Room state persists in DO storage (survives the
    object hibernating/evicting, unlike the in-memory Node store). */
 export class Room extends DurableObject {
+  #wsHits = new Map();
   async #room() { return (await this.ctx.storage.get('room')) || null; }
   async #save(room) { await this.ctx.storage.put('room', room); }
 
@@ -166,9 +193,17 @@ export class Room extends DurableObject {
         ((msg.type === 'warden' || msg.type === 'join') && me.role !== 'warden')) {
       return; // role spoof attempt: drop (Node/Lambda parity)
     }
+    /* Per-socket message cap: driver state sync is ~5/s (300/min);
+       600/min leaves headroom and drops flood excess. In-memory on
+       the DO instance, so it resets if the object hibernates. */
+    const now = Date.now();
+    let w = this.#wsHits.get(me.id);
+    if (!w || now - w.start >= 60000) { w = { start: now, count: 0 }; this.#wsHits.set(me.id, w); }
+    if (++w.count > 600) return;
     /* Broadcast to the OTHER sockets in this room (the DO *is* the
-       room, so no body-named room can leak across), server-stamped. */
-    const text = JSON.stringify({ ...msg, room: me.room, from: me.id });
+       room, so no body-named room can leak across), server-stamped:
+       room/from/role in the body are overwritten, never trusted. */
+    const text = JSON.stringify({ ...msg, room: me.room, from: me.id, role: me.role });
     for (const other of this.ctx.getWebSockets()) {
       if (other !== ws) {
         try { other.send(text); } catch { /* socket going away */ }
@@ -187,6 +222,17 @@ export class Room extends DurableObject {
    arrays in the Node server; now persisted in DO storage, capped the
    same way). Seeded with the same two sample reports on first use. */
 export class State extends DurableObject {
+  #writeHits = new Map();
+  /* One global instance, so this in-memory counter is the real
+     per-IP write limit (resets only if the object is evicted). */
+  #rateLimit(ip, limit) {
+    const now = Date.now();
+    let h = this.#writeHits.get(ip);
+    if (!h || now - h.start >= 60000) { h = { start: now, count: 0 }; this.#writeHits.set(ip, h); }
+    if (this.#writeHits.size > 10000) this.#writeHits.clear();
+    return ++h.count > limit;
+  }
+
   async #reports() {
     let reports = await this.ctx.storage.get('reports');
     if (!reports) {
@@ -201,6 +247,14 @@ export class State extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    /* Internal only: the Worker forwards just /api/dashboard,
+       /api/reports and /api/alerts here, so this path is not
+       reachable from the public internet. */
+    if (request.method === 'POST' && url.pathname === '/internal/ratelimit') {
+      const { ip, limit } = await readBody(request);
+      return this.#rateLimit(String(ip || 'unknown'), Number(limit) || 30)
+        ? tooMany() : json(200, { ok: true });
+    }
     if (request.method === 'GET' && url.pathname === '/api/dashboard') {
       return json(200, core.dashboard(await this.#reports()));
     }
@@ -258,6 +312,7 @@ export default {
         try { originHost = new URL(origin).host; } catch { /* malformed */ }
         if (originHost !== url.host) return json(403, { error: 'forbidden origin' });
       }
+      if (rateLimited(request, 'ws', 60)) return tooMany();
       return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(request);
     }
 
@@ -268,11 +323,15 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (rateLimited(request)) {
-      const res = json(429, { error: 'too many requests - slow down' });
-      res.headers.set('Retry-After', '60');
-      return res;
-    }
+    if (rateLimited(request, 'api', 600)) return tooMany();
+    /* Tighter bucket for writes that create data, checked before
+       validation so a flood of bad input is damped too. */
+    if (request.method === 'POST' &&
+        ['/api/reports', '/api/alerts', '/api/rooms', '/api/route'].includes(url.pathname) &&
+        await writeLimited(request, env)) return tooMany();
+    if (request.method === 'POST' &&
+        /^\/api\/rooms\/[A-Z0-9]{5}\/(join|start|warden|complete)$/.test(url.pathname) &&
+        rateLimited(request, 'room', 120)) return tooMany();
 
     if (request.method === 'GET' && url.pathname === '/api/health') {
       return json(200, { ok: true, service: 'dhundhsafe', mode: 'cloudflare' });

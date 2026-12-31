@@ -181,7 +181,28 @@ try {
   try { await wsClient('bad!', 'driver').opened; } catch { badRejected = true; }
   check('bad room code rejected', badRejected);
 
+  // spoofed role/from/room in body are overwritten by the server stamp
+  driver.send({ type: 'state', role: 'warden', from: 'fake', room: 'OTHR1', stamp: true });
+  const stamped = await warden.waitFor(m => m.stamp);
+  check('spoofed role/from/room overwritten',
+    stamped.role === 'driver' && stamped.from !== 'fake' && stamped.room === code);
+
   driver.ws.close(); warden.ws.close(); stranger.ws.close();
+
+  // ---- server-side validation + write rate limit (last: burst) ----
+  r = await api('POST', '/api/alerts', { contact: 'not-an-email', route: 'NH-48' });
+  check('bad alert 400', r.status === 400);
+  r = await api('POST', '/api/route', { from: '', to: '', hour: 99 });
+  check('bad route plan 400', r.status === 400);
+  r = await api('POST', `/api/rooms/${code}/complete`, { step: 99 });
+  check('bad objective 400', r.status === 400);
+  let saw400 = false, saw429 = false;
+  for (let i = 0; i < 40; i++) {
+    r = await api('POST', '/api/reports', { km: 9999, visibility: 15, hazard: 'dense-fog' });
+    if (r.status === 400) saw400 = true;
+    if (r.status === 429) { saw429 = true; break; }
+  }
+  check('write burst rate-limited (400 then 429)', saw400 && saw429);
 } catch (e) {
   failed++;
   console.log('FAIL  exception — ' + e.message);
