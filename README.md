@@ -80,7 +80,7 @@ DhundhSafe is built on AWS for the WeMakeDevs AWS Winter Hackathon. The full ser
 
 | Service | Job in DhundhSafe |
 |---|---|
-| Amplify Hosting | Public HTTPS site |
+| Amplify Hosting | Public HTTPS site (AWS architecture; public demo mirror on Cloudflare — see Live deployment note) |
 | API Gateway (HTTP) + Lambda | Dashboard, reports, report verification, route planner, alerts, rooms |
 | API Gateway (WebSocket) + Lambda | One live road: driver state, warden controls and reroute |
 | DynamoDB | Rooms, driver reports, alert signups and live connections, with atomic conditional writes |
