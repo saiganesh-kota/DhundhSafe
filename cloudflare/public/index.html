@@ -147,7 +147,7 @@
       <p id="dash-advice" class="app-note">Reading sensors…</p>
       <div id="sensor-grid" class="sensor-grid"></div>
       <h4>Latest driver reports</h4><ul id="report-list" class="report-list"><li>Loading latest reports…</li></ul>
-      <p class="app-note">Sensor readings are realistic seed data for the drill corridor; driver reports below are saved live in DynamoDB and replace the seed reports as they arrive.</p>
+      <p class="app-note">Sensor readings are realistic seed data for the drill corridor; driver reports below are saved live on the server and replace the seed reports as they arrive.</p>
     </article>
     <article class="app-card">
       <h3>📍 Report fog / hazard</h3>
@@ -180,7 +180,7 @@
         <label>Email or phone <input name="contact" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required></label>
         <label>Route <input name="route" value="NH-48 Delhi–Jaipur" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
         <button class="btn" type="submit">Turn on fog alerts</button>
-        <p class="app-note">Fog report alerts come to your mail. Direct mail needs a verified sender; otherwise tap <b>Confirm subscription</b> in the AWS mail once.</p>
+        <p class="app-note">Signup is saved for your route. Email delivery is not configured on this free demo server yet, so no mail is sent from here.</p>
         <p id="alert-msg" class="app-note" role="status"></p>
       </form>
       <ul class="checklist">
