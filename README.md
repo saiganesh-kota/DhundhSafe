@@ -1,10 +1,12 @@
 # 🌫️ DhundhSafe — Two views. One safe road.
 
-**A two-player, real-time winter-fog highway drill that runs in the browser, plus a live fog app. Originally built on AWS for the hackathon; now live free on Cloudflare.**
+**A two-player, real-time winter-fog highway drill that runs in the browser, plus a live fog app — built on AWS (Amplify, API Gateway, Lambda, DynamoDB, Step Functions, SNS, SES) for the WeMakeDevs AWS Winter Hackathon.**
 
 **▶ Try it live:** https://dhundhsafe.saiganesh-kota.workers.dev — tap *Practice solo*, or *Start a drill* and invite a partner.
 
 **Demo video:** https://youtu.be/3mfDzB56k0E
+
+> **Live deployment:** the public demo link above currently runs on Cloudflare Workers + Durable Objects (free tier) so anyone can play it anytime. The full AWS architecture below — SAM template and Lambda code in this repo — is the project's cloud architecture and can be redeployed on AWS with one command (see Deploy).
 
 ![DhundhSafe landing page](docs/screenshots/01-landing.png)
 
@@ -30,7 +32,7 @@ DhundhSafe has two parts that feed each other.
 - A **fog dashboard** with visibility, risk level, safe speed and following gap for each highway stretch.
 - **Driver reports** that are marked **Verified** or **Unverified**, so unchecked reports never change the risk level.
 - A **safe departure planner**: WAIT, CONVOY ONLY or GO WITH CARE, using the real road route and live weather for any two places in India.
-- **Fog-alert signup** and a driver checklist. (Alert email is not configured on the current free Cloudflare server — see Honest limits.)
+- **Fog-alert signup** and a driver checklist. (Alert email via SNS + SES is part of the AWS architecture; it is not configured on the current free public demo — see Honest limits.)
 
 **They are linked.** A verified severe report becomes a hazard on the matching leg of the drill route. The warden has to deal with it.
 
@@ -45,10 +47,10 @@ Traffic-control and highway-patrol trainees, bus and truck driver training, driv
 3. The warden presses **Observe**. The top-down map marks hazards with red and amber strips, and a leg-by-leg list shows each stretch as Clear, Caution or Blocked.
 4. The warden presses **Verify**. If a verified hazard is on the route, *Approve* stays locked until the warden presses **Reroute**. In the Reports tab, the warden can also verify or reject driver reports.
 5. The warden approves. The driver is released with the map and route, and the 7 tasks begin.
-6. If the driver is still in the fog zone after 75 seconds, the original AWS version's Step Functions timer notified the patrol and fog-alert email subscribers (not part of the free Cloudflare deployment).
+6. If the driver is still in the fog zone after 75 seconds, the AWS Step Functions escalation timer notifies the patrol and fog-alert email subscribers via SNS + SES.
 7. The debrief shows the grade and score: tasks 55 + safety 35 + time 10.
 
-Live updates between the two players go over WebSockets — Cloudflare Durable Objects in the current live deployment, API Gateway in the original AWS version. On one device, two browser tabs sync locally with no server needed.
+Live updates between the two players go over WebSockets — API Gateway WebSocket + Lambda in the AWS architecture (the public demo uses the same message contract over Cloudflare Durable Objects). On one device, two browser tabs sync locally with no server needed.
 
 ## Screenshots
 
@@ -72,15 +74,9 @@ Live updates between the two players go over WebSockets — Cloudflare Durable O
 
 ![Debrief](docs/screenshots/05-debrief.png)
 
-## Live deployment (current)
+## AWS Architecture
 
-The live site runs free on **Cloudflare Workers + Durable Objects** — one Worker serves the app, the API and the driver/warden WebSocket relay, with one Durable Object per room. Code is in [`cloudflare/`](cloudflare/), deploy notes in [`cloudflare/README-DEPLOY.md`](cloudflare/README-DEPLOY.md).
-
-Fog sensor readings are **simulated** (labelled in the app); real route geometry and weather come from OpenStreetMap/OSRM and Open-Meteo. Alert email is **not configured** on this free server.
-
-## Original hackathon architecture (AWS)
-
-DhundhSafe was built for the WeMakeDevs AWS Winter Hackathon on the AWS stack below. That deployment is legacy now; the table and diagram describe the original design.
+DhundhSafe is built on AWS for the WeMakeDevs AWS Winter Hackathon. The full serverless architecture — Amplify hosting, API Gateway HTTP + WebSocket, Lambda, DynamoDB, Step Functions, SNS, SES, EventBridge and CloudWatch — is defined in one SAM template in this repo and deploys with one command.
 
 | Service | Job in DhundhSafe |
 |---|---|
@@ -118,7 +114,7 @@ One SAM template (`aws/template.yaml`), four Lambda functions on Node.js 22, reg
 ## Tech stack
 
 - **Frontend:** vanilla JavaScript, Three.js for the 3D drill, plain CSS. No build step.
-- **Backend (live):** Cloudflare Workers + Durable Objects (`cloudflare/`). **Backend (original):** Node.js 22 on AWS Lambda, deployed with AWS SAM and a one-command PowerShell script.
+- **Backend (AWS):** Node.js 22 on AWS Lambda behind API Gateway (HTTP + WebSocket), DynamoDB, Step Functions, SNS + SES — deployed with AWS SAM and a one-command PowerShell script. Public demo mirror: Cloudflare Workers + Durable Objects (`cloudflare/`).
 - **Local server:** a zero-dependency Node server, with 21 automated tests (`npm test`).
 - **Free public services:** OpenStreetMap Nominatim and OSRM for the real road route, Open-Meteo for live weather.
 
@@ -144,9 +140,7 @@ Node 18 or newer, no dependencies. Solo play works straight away, and two tabs o
 
 ## Deploy
 
-**Cloudflare (current live version):** see [`cloudflare/README-DEPLOY.md`](cloudflare/README-DEPLOY.md) — `npx wrangler deploy` from the `cloudflare/` folder, free plan, no card.
-
-**AWS (original hackathon version):**
+**AWS (full architecture):**
 
 ```powershell
 cd DhundhSafe
@@ -156,14 +150,16 @@ powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 
 The script prints the live link and writes the API and WebSocket addresses into the deployed site, so a phone and a laptop share one live road. If the first load shows no data, run the script a second time.
 
+**Public demo (free tier):** the live link at the top currently runs the same app on Cloudflare Workers + Durable Objects — see [`cloudflare/README-DEPLOY.md`](cloudflare/README-DEPLOY.md), `npx wrangler deploy` from the `cloudflare/` folder.
+
 ## Honest limits
 
 - **Training simulation.** In real fog: slow down, hazards on, park off the road, call **112**.
 - **Fog sensors are simulated.** The four sensor readings are a labelled sample feed. Driver reports, rooms and alert signups are real saved data.
-- **Alert email not configured** on the free Cloudflare server. Signups are stored, but no email is sent. The original AWS version used SNS + SES.
+- **Alert email** runs through SNS + SES in the AWS architecture; on the free public demo it is not configured, so signups are stored but no email is sent there.
 - **Open demo.** There is no login, so judges can open the link and play. Report verification is open too; a real deployment would put Cognito in front of it.
 - **Route practice** needs internet for the free map services. If they are slow or offline, the standard route is used.
-- Two physical devices just open the live link and share the room code/link; the WebSocket relay is same-origin on Cloudflare.
+- Two physical devices just open the live link and share the room code/link; the WebSocket relay is same-origin.
 
 ## Project layout
 
@@ -173,7 +169,7 @@ src/      core.js (rules) · server.js (local API)
 aws/      template.yaml (SAM) · lambda/index.mjs · lambda/websocket.mjs
 tests/    core.test.js · server.test.js
 docs/     screenshots/
-cloudflare/  Worker + Durable Objects live deployment (src/, public/, wrangler.jsonc)
+cloudflare/  Public-demo deployment mirror (Worker + Durable Objects)
 deploy.ps1 · amplify.yml · package.json
 ```
 
