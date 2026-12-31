@@ -1,6 +1,6 @@
 # 🌫️ DhundhSafe — Two views. One safe road.
 
-**A two-player, real-time winter-fog highway drill that runs in the browser, plus a live fog app — built on AWS (Amplify, API Gateway, Lambda, DynamoDB, Step Functions, SNS, SES) for the WeMakeDevs AWS Winter Hackathon.**
+**AWS Winter Hackathon project (WeMakeDevs). A two-player, real-time winter-fog highway drill that runs in the browser, plus a live fog app — built on AWS (Amplify, API Gateway, Lambda, DynamoDB, Step Functions, SNS, SES).**
 
 **▶ Try it live:** https://dhundhsafe.saiganesh-kota.workers.dev — tap *Practice solo*, or *Start a drill* and invite a partner.
 
@@ -151,6 +151,19 @@ powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 The script prints the live link and writes the API and WebSocket addresses into the deployed site, so a phone and a laptop share one live road. If the first load shows no data, run the script a second time.
 
 **Public demo (free tier):** the live link at the top currently runs the same app on Cloudflare Workers + Durable Objects — see [`cloudflare/README-DEPLOY.md`](cloudflare/README-DEPLOY.md), `npx wrangler deploy` from the `cloudflare/` folder.
+
+## Security
+
+Checked against the standard checklist:
+
+- **Permission checks (IDOR):** a room is reached only with its 5-character code, a taken driver/warden seat cannot be claimed by another name, and the server stamps every WebSocket message with the sender's real room, id and role — driver-only and warden-only message types from the wrong role are dropped, so a player cannot spoof the other role. There is no login (open demo, see Honest limits).
+- **No secret keys in the frontend:** the browser code holds no API keys or secrets; it only talks to this app's own `/api` and `/ws`. Map and weather data come from free public services that need no key.
+- **Server-side validation:** every API input (fog report, alert signup, route planner, room join/start, warden action, objective step) is validated on the server; bad input gets a 400 even if the browser checks are bypassed. Request bodies are capped at 16 KB and WebSocket messages at 4 KB.
+- **SQL injection:** not applicable — the app runs no SQL queries. (The AWS version stores data in DynamoDB; the public demo uses Durable Object storage.)
+- **Rate limiting:** per-IP limits on the API — 30/min for writes that create data (reports, alert signups, room creation, route plans), 120/min for in-room actions, 600/min overall — plus a per-connection WebSocket message cap. Excess requests get a 429.
+- **Passwords:** not applicable — there are no accounts and no passwords are stored anywhere.
+
+Security headers (CSP, `X-Frame-Options: DENY`, `nosniff`, referrer and permissions policies) are set on API and page responses.
 
 ## Honest limits
 
